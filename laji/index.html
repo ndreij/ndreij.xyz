@@ -9,10 +9,10 @@
 <meta name="theme-color" content="#0d0d0d">
 <meta property="og:title" content="Laji">
 <meta property="og:description" content="Discover new images in your photo library.">
-<meta property="og:image" content="https://ndreij.xyz/laji/img/pair-1.jpg">
+<meta property="og:image" content="https://ndreij.xyz/laji/img/pair-3.jpg">
 <link rel="icon" href="img/icon-64.png">
 <link rel="apple-touch-icon" href="img/icon-180.png">
-<link rel="preload" as="image" href="img/pair-1.jpg">
+<link rel="preload" as="image" href="img/pair-3.jpg">
 <style>
   :root {
     --bg: #0d0d0d; --title: #fff; --copy: rgb(172 172 172); --muted: rgb(158 158 158);
@@ -39,18 +39,24 @@
     display: grid; grid-template-columns: auto minmax(0, 440px); gap: clamp(40px, 7vw, 110px);
     align-items: center; justify-content: center;
   }
-  .copy h1 {
-    margin: 0; color: var(--title); font: 700 clamp(32px, 4vw, 46px)/1.12 -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
-    letter-spacing: -.02em; text-wrap: balance;
+  /* Copy layout values; the ?tune overlay adjusts these */
+  .copy {
+    --icon: 76px; --icon-gap: 26px;
+    --h1-size: clamp(32px, 4vw, 46px); --h1-track: -0.02em; --h1-leading: 1.12;
+    --p-size: 20px; --p-leading: 1.5; --h1-p-gap: 18px; --p-gap: 6px; --cta-gap: 34px;
   }
-  .copy p { margin: 18px 0 0; font-size: 20px; text-wrap: balance; }
-  .copy p + p { margin-top: 6px; }
+  .copy h1 {
+    margin: 0; color: var(--title); font: 700 var(--h1-size)/var(--h1-leading) -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+    letter-spacing: var(--h1-track); text-wrap: balance;
+  }
+  .copy p { margin: var(--h1-p-gap) 0 0; font-size: var(--p-size); line-height: var(--p-leading); text-wrap: balance; }
+  .copy p + p { margin-top: var(--p-gap); }
   .cta {
-    display: inline-block; margin-top: 34px; padding: 14px 30px; border-radius: 999px;
+    display: inline-block; margin-top: var(--cta-gap); padding: 14px 30px; border-radius: 999px;
     background: #fff; color: #000; font-weight: 600; text-decoration: none;
   }
   .cta:hover { background: #e9e9e9; }
-  .app-icon { display: block; width: 76px; height: 76px; border-radius: 17px; margin-bottom: 26px;
+  .app-icon { display: block; width: var(--icon); height: var(--icon); border-radius: calc(var(--icon) * .2237); margin-bottom: var(--icon-gap);
     box-shadow: 0 0 0 .5px rgba(255 255 255 / .12), 10px 18px 36px -14px rgba(0 0 0 / .8); }
 
   /* The phone: drawn in the app's own 402 × 874 pt units, scaled to fit */
@@ -64,9 +70,12 @@
     position: relative; width: 402px; height: 874px; border-radius: 55px; overflow: hidden; background: var(--bg);
   }
   .island { position: absolute; left: 50%; top: 11px; width: 124px; height: 36px; margin-left: -62px; border-radius: 20px; background: #000; }
-  .status { position: absolute; top: 18px; left: 50px; color: #fff; font: 600 17px/22px -apple-system, system-ui, sans-serif; }
-  .status-right { position: absolute; top: 22px; right: 34px; display: flex; gap: 6px; align-items: center; }
-  .status-right i { display: block; background: #fff; border-radius: 2px; }
+  /* iOS 26 status bar: time centred in the left ear; cellular, Wi-Fi and battery in the right one */
+  .status { position: absolute; top: 18px; left: 0; width: 141px; text-align: center; color: #fff;
+    font: 600 17px/22px -apple-system, "SF Pro Text", system-ui, sans-serif; letter-spacing: -.2px; }
+  .status-right { position: absolute; top: 22px; right: 0; width: 141px; height: 14px;
+    display: flex; gap: 6px; align-items: center; justify-content: center; }
+  .status-right svg { display: block; }
   .topbar { position: absolute; top: 52.9px; left: 0; right: 0; height: 40.9px; }
   .range { position: absolute; left: 31.1px; top: 9px; font-size: 17px; line-height: 22px; color: var(--muted); white-space: nowrap; }
   .range b { font-weight: 400; color: var(--label); }
@@ -103,24 +112,12 @@
   .pager { position: absolute; left: 0; right: 0; top: 779px; height: 18px; }
   .pager i { position: absolute; left: 50%; top: 50%; display: block; }
 
-  /* Second screen */
-  main { max-width: 980px; margin: 0 auto; padding: 24px 24px 0; }
-  .note { background: var(--panel); border-radius: 20px; padding: 32px; max-width: 640px; margin: 0 auto; }
-  .note h2 { margin: 0 0 12px; color: #e1e1e1; font-size: 26px; line-height: 1.2; letter-spacing: -.01em; }
-  .note p { margin: 0 0 12px; }
-  .note p:last-child { margin-bottom: 0; }
-  footer { max-width: 640px; margin: 0 auto; padding: 32px 24px 48px; color: var(--muted); font-size: 14px;
-    display: flex; gap: 14px; align-items: center; }
-  footer img { width: 32px; height: 32px; border-radius: 8px; }
 
   @media (max-width: 820px) {
     .hero { min-height: auto; }
     .stage { grid-template-columns: 1fr; gap: 24px; padding: 32px 24px 40px; text-align: center; justify-items: center; }
-    .copy { order: -1; }
-    .copy h1 { font-size: 30px; }
-    .copy p { margin-top: 12px; font-size: 17px; }
-    .cta { margin-top: 20px; }
-    .app-icon { width: 60px; height: 60px; border-radius: 13.5px; margin: 0 auto 18px; }
+    .copy { order: -1; --icon: 60px; --icon-gap: 18px; --h1-size: 30px; --p-size: 17px; --h1-p-gap: 12px; --cta-gap: 20px; }
+    .app-icon { margin-left: auto; margin-right: auto; }
   }
 </style>
 </head>
@@ -133,8 +130,20 @@
             <div class="island"></div>
             <div class="status">9:41</div>
             <div class="status-right">
-              <i style="width:3px;height:5px"></i><i style="width:3px;height:7px"></i><i style="width:3px;height:9px"></i><i style="width:3px;height:11px"></i>
-              <i style="width:25px;height:12px;border-radius:4px;margin-left:4px;opacity:.9"></i>
+              <svg width="19" height="12" viewBox="0 0 19 12" fill="#fff" aria-hidden="true">
+                <rect x="0" y="7.5" width="3.2" height="4.5" rx="1"/><rect x="5" y="5" width="3.2" height="7" rx="1"/>
+                <rect x="10" y="2.5" width="3.2" height="9.5" rx="1"/><rect x="15" y="0" width="3.2" height="12" rx="1"/>
+              </svg>
+              <svg width="17" height="12" viewBox="0 0 17 12" fill="#fff" aria-hidden="true">
+                <path d="M8.5 2.3c2.5 0 4.8.95 6.5 2.55a.45.45 0 0 0 .63-.01l1.2-1.22a.47.47 0 0 0 0-.66A11.2 11.2 0 0 0 8.5 0C5.3 0 2.38 1.24.17 2.96a.47.47 0 0 0 0 .66l1.2 1.22c.17.18.45.18.63.01A9.4 9.4 0 0 1 8.5 2.3Z"/>
+                <path d="M8.5 6.06c1.4 0 2.67.52 3.64 1.38a.45.45 0 0 0 .62-.02l1.2-1.21a.47.47 0 0 0-.01-.68A7.4 7.4 0 0 0 8.5 3.6c-1.98 0-3.78.76-5.13 1.93a.47.47 0 0 0-.01.68l1.2 1.21c.17.17.44.18.62.02a5.4 5.4 0 0 1 3.32-1.38Z"/>
+                <path d="M11.02 9.04a.46.46 0 0 0-.02-.67 3.7 3.7 0 0 0-5 0 .46.46 0 0 0-.02.67l2.19 2.21c.18.18.48.18.66 0l2.19-2.21Z"/>
+              </svg>
+              <svg width="28" height="13" viewBox="0 0 28 13" aria-hidden="true">
+                <rect x=".5" y=".5" width="24" height="12" rx="3.8" fill="none" stroke="#fff" stroke-opacity=".38"/>
+                <rect x="2" y="2" width="21" height="9" rx="2.5" fill="#fff"/>
+                <path d="M26 4.4v4.2c.8-.3 1.4-1.1 1.4-2.1s-.6-1.8-1.4-2.1Z" fill="#fff" fill-opacity=".42"/>
+              </svg>
             </div>
             <div class="topbar">
               <div class="range">New from <b>Last Year</b><img src="icons/DesignChevron.svg" alt="" style="filter:brightness(1.3)"></div>
@@ -156,18 +165,6 @@
     </div>
   </header>
 
-  <main>
-    <section class="note" id="privacy">
-      <h2>Your photos stay on your phone</h2>
-      <p>Laji finds, matches and blends photos on the device. Your photos and personal data never leave it.</p>
-      <p>Laji is one person's pet project. Your first exports are free. Unlimited exports is a one-time purchase.</p>
-    </section>
-  </main>
-
-  <footer>
-    <img src="img/icon-64.png" width="32" height="32" alt="">
-    <span>Laji for iPhone. Requires iOS 26.</span>
-  </footer>
 
 <script>
 (() => {
@@ -183,7 +180,8 @@
 
   // Pairs swipe in a loop the way they do in the app: a page turn (PageTurn in Laji.swift)
   // with the incoming pair fading in from a grey veil.
-  const pairs = Array.from({ length: 8 }, (_, i) => `img/pair-${i + 1}.jpg`);
+  // Sculpture first; the three theatre and cinema shots (4 marquee, 7 red curtain, 8 audience) kept apart.
+  const pairs = [3, 1, 7, 6, 2, 4, 5, 8].map(n => `img/pair-${n}.jpg`);
   const win = document.getElementById('window');
   const W = 374.3, STRIDE = W + 11;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -224,7 +222,9 @@
       if (!el) { el = document.createElement('i'); pager.appendChild(el); dotEls.set(pos, el); }
       const d = pos - pagePosition;
       const h = Math.max(0, 1 - Math.abs(d));
-      const future = pos > Math.max(shown, Math.ceil(pagePosition - 0.001));
+      // A pair stays "future" until the swipe lands (as furthestViewedIndex in the app), so the incoming
+      // dot brightens smoothly with its highlight instead of switching colour mid-swipe.
+      const future = pos > shown;
       if (future && pos > shown + 4) { el.style.opacity = 0; continue; }
       const base = future ? 40 : 78, level = Math.round(base + (78 - base) * h);
       const w = (12.821 + 5.830 * h) * DS, ht = (22.792 + 10.366 * h) * DS;
@@ -306,6 +306,83 @@
       await wait(2400);
     }
   })();
+})();
+</script>
+
+<script>
+// Tuning overlay for the copy: open the page with ?tune. Values are kept in this browser only.
+(() => {
+  if (!new URLSearchParams(location.search).has('tune')) return;
+  const copy = document.querySelector('.copy');
+  const h1 = copy.querySelector('h1'), p = copy.querySelector('p');
+  const px = v => parseFloat(v);
+  const controls = [
+    ['--icon', 'Icon size', 32, 160, 1, 'px', () => copy.querySelector('.app-icon').getBoundingClientRect().width],
+    ['--icon-gap', 'Icon → header', 0, 80, 1, 'px', () => px(getComputedStyle(copy.querySelector('.app-icon')).marginBottom)],
+    ['--h1-size', 'Header size', 20, 80, 1, 'px', () => px(getComputedStyle(h1).fontSize)],
+    ['--h1-track', 'Header letter spacing', -0.08, 0.04, 0.001, 'em', () => px(getComputedStyle(h1).letterSpacing) / px(getComputedStyle(h1).fontSize)],
+    ['--h1-leading', 'Header line spacing', 0.9, 1.6, 0.01, '', () => px(getComputedStyle(h1).lineHeight) / px(getComputedStyle(h1).fontSize)],
+    ['--h1-p-gap', 'Header → subheader', 0, 60, 1, 'px', () => px(getComputedStyle(p).marginTop)],
+    ['--p-size', 'Subheader size', 12, 32, 0.5, 'px', () => px(getComputedStyle(p).fontSize)],
+    ['--p-leading', 'Subheader line spacing', 1, 2.2, 0.01, '', () => px(getComputedStyle(p).lineHeight) / px(getComputedStyle(p).fontSize)],
+    ['--p-gap', 'Between paragraphs', 0, 40, 1, 'px', () => px(getComputedStyle(copy.querySelectorAll('p')[1]).marginTop)],
+    ['--cta-gap', 'Subheader → button', 0, 80, 1, 'px', () => px(getComputedStyle(copy.querySelector('.cta')).marginTop)],
+  ];
+  const KEY = 'laji-copy-tune';
+  const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+  for (const [name, value] of Object.entries(saved)) copy.style.setProperty(name, value);
+
+  const panel = document.createElement('div');
+  panel.innerHTML = `<style>
+    .tune { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: 300px; max-height: calc(100vh - 32px); overflow: auto;
+      padding: 14px 16px 12px; border-radius: 16px; background: rgba(24 24 26 / .92); color: #ddd;
+      -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 12px 40px rgba(0 0 0 / .5);
+      font: 12px/1.3 -apple-system, system-ui, sans-serif; }
+    .tune h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: #fff; display: flex; justify-content: space-between; }
+    .tune h3 button { all: unset; cursor: pointer; color: #999; }
+    .tune label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-bottom: 9px; }
+    .tune output { font-variant-numeric: tabular-nums; color: #aaa; }
+    .tune input { grid-column: 1 / -1; width: 100%; accent-color: rgb(224 139 171); margin: 0; }
+    .tune .row { display: flex; gap: 8px; margin-top: 6px; }
+    .tune .row button { flex: 1; padding: 7px 0; border: 0; border-radius: 8px; background: #333; color: #eee; font: inherit; cursor: pointer; }
+    .tune .row button:first-child { background: rgb(224 139 171); color: #000; font-weight: 600; }
+    .tune.min > :not(h3) { display: none; }
+  </style><div class="tune"><h3>Copy <button type="button" data-act="min">hide</button></h3></div>`;
+  document.body.appendChild(panel);
+  const box = panel.querySelector('.tune');
+  const fmt = (v, step) => step < 0.01 ? v.toFixed(3) : step < 1 ? v.toFixed(2) : String(Math.round(v * 2) / 2);
+  const inputs = [];
+  for (const [name, label, min, max, step, unit, read] of controls) {
+    const el = document.createElement('label');
+    const value = Math.min(max, Math.max(min, read()));
+    el.innerHTML = `<span>${label}</span><output>${fmt(value, step)}${unit}</output>
+      <input type="range" min="${min}" max="${max}" step="${step}" value="${value}">`;
+    const input = el.querySelector('input'), out = el.querySelector('output');
+    input.addEventListener('input', () => {
+      const v = parseFloat(input.value);
+      copy.style.setProperty(name, `${v}${unit}`);
+      out.textContent = `${fmt(v, step)}${unit}`;
+      saved[name] = `${v}${unit}`; localStorage.setItem(KEY, JSON.stringify(saved));
+    });
+    inputs.push([name, label, input, unit, step]);
+    box.appendChild(el);
+  }
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = '<button type="button" data-act="copy">Copy values</button><button type="button" data-act="reset">Reset</button>';
+  box.appendChild(row);
+  box.addEventListener('click', async e => {
+    const act = e.target.dataset.act;
+    if (act === 'min') { box.classList.toggle('min'); e.target.textContent = box.classList.contains('min') ? 'show' : 'hide'; }
+    if (act === 'reset') { localStorage.removeItem(KEY); location.reload(); }
+    if (act === 'copy') {
+      const text = inputs.map(([name, label, input, unit, step]) => `${label}: ${fmt(parseFloat(input.value), step)}${unit}  (${name})`).join('\n')
+        + `\nViewport: ${innerWidth}×${innerHeight}`;
+      try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; }
+      catch { prompt('Copy these values:', text); }
+      setTimeout(() => { e.target.textContent = 'Copy values'; }, 1500);
+    }
+  });
 })();
 </script>
 </body>
