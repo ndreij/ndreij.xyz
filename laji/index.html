@@ -204,6 +204,11 @@
     card.style.transform = `translateX(${position}px) perspective(${W * 1.7}px) rotateY(${progress * 55}deg)`;
   };
   const veil = (card, v) => { card.querySelector('.veil').style.opacity = v; };
+  // The incoming pair is blurred while it turns in and sharpens as it lands (revealBlur 5 × (1 − arrival⁶)).
+  const blur = (card, arrival) => {
+    const r = 5 * (1 - Math.pow(Math.max(0, Math.min(1, arrival)), 6));
+    card.querySelector('.photo').style.filter = r > 0.05 ? `blur(${r.toFixed(2)}px)` : '';
+  };
 
   // Pagination dots, in the app's units (pagination(width:) and PaginationDot in Laji.swift).
   const pager = document.getElementById('pager');
@@ -211,7 +216,8 @@
   const dotEls = new Map();
   let shown = 0; // pairs swiped so far; the current pair's dot sits at this position
   const drawDots = pagePosition => {
-    const first = Math.floor(pagePosition) - 15, last = Math.floor(pagePosition) + 5;
+    // Radius 4, as in the app: dots within 3 of the current one at full strength, fading out by 4.
+    const first = Math.floor(pagePosition) - 5, last = Math.floor(pagePosition) + 5;
     for (const [pos, el] of dotEls) if (pos < first || pos > last) { el.remove(); dotEls.delete(pos); }
     for (let pos = first; pos <= last; pos++) {
       let el = dotEls.get(pos);
@@ -222,7 +228,7 @@
       if (future && pos > shown + 4) { el.style.opacity = 0; continue; }
       const base = future ? 40 : 78, level = Math.round(base + (78 - base) * h);
       const w = (12.821 + 5.830 * h) * DS, ht = (22.792 + 10.366 * h) * DS;
-      el.style.opacity = 1;
+      el.style.opacity = Math.max(0, Math.min(1, 4 - Math.abs(d)));
       el.style.width = `${w}px`; el.style.height = `${ht}px`;
       el.style.borderRadius = `${(2.707 + 1.231 * h) * DS}px`;
       el.style.background = `rgb(${level} ${level} ${level})`;
@@ -277,13 +283,14 @@
     await animate(DURATION, t => {
       const p = swipeCurve(t);
       const d = STRIDE * p;
-      place(current, -d); place(next, STRIDE - d);
+      place(current, -d); place(next, STRIDE - d); blur(next, p);
       if (releasedAt === null && p >= RELEASE) { releasedAt = performance.now(); releaseVeil = arriving(STRIDE - d); }
       veil(next, releasedAt === null ? arriving(STRIDE - d)
         : releaseVeil * Math.max(0, 1 - (performance.now() - releasedAt) / FADE));
       drawDots(shown + p);
     });
     current.remove(); current = next; shown += 1;
+    blur(next, 1);
     drawDots(shown);
     const left = releasedAt === null ? FADE : Math.max(0, FADE - (performance.now() - releasedAt));
     const from = parseFloat(next.querySelector('.veil').style.opacity) || 0;
