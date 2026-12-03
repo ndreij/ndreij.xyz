@@ -59,6 +59,7 @@
     --icon: 94px; --icon-gap: 27px;
     --h1-size: 39px; --h1-track: 0em; --h1-leading: 1.13;
     --p-size: 18.5px; --p-leading: 1.4; --h1-p-gap: 23px; --p-gap: 15px; --cta-gap: 66px;
+    --cta-size: 17px; --cta-pad-y: 14px; --cta-pad-x: 30px;
   }
   .copy h1 {
     margin: 0; color: var(--title); font: 700 var(--h1-size)/var(--h1-leading) -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
@@ -67,8 +68,8 @@
   .copy p { margin: var(--h1-p-gap) 0 0; font-size: var(--p-size); line-height: var(--p-leading); text-wrap: balance; }
   .copy p + p { margin-top: var(--p-gap); }
   .cta {
-    display: inline-block; margin-top: var(--cta-gap); padding: 14px 30px; border-radius: 999px;
-    background: #fff; color: #000; font-weight: 600; text-decoration: none;
+    display: inline-block; margin-top: var(--cta-gap); padding: var(--cta-pad-y) var(--cta-pad-x); border-radius: 999px;
+    background: #fff; color: #000; font-size: var(--cta-size); line-height: 1.3; font-weight: 600; text-decoration: none;
   }
   .cta:hover { background: #e9e9e9; }
   .app-icon { display: block; width: var(--icon); height: var(--icon); border-radius: calc(var(--icon) * .2237); margin-bottom: var(--icon-gap);
@@ -367,6 +368,9 @@
     ['--p-leading', 'Subheader line spacing', 1, 2.2, 0.01, '', () => px(getComputedStyle(p).lineHeight) / px(getComputedStyle(p).fontSize)],
     ['--p-gap', 'Between paragraphs', 0, 40, 1, 'px', () => px(getComputedStyle(copy.querySelectorAll('p')[1]).marginTop)],
     ['--cta-gap', 'Subheader → button', 0, 80, 1, 'px', () => px(getComputedStyle(copy.querySelector('.cta')).marginTop)],
+    ['--cta-pad-y', 'Button height (padding)', 4, 32, 0.5, 'px', () => px(getComputedStyle(copy.querySelector('.cta')).paddingTop)],
+    ['--cta-pad-x', 'Button width (padding)', 10, 70, 1, 'px', () => px(getComputedStyle(copy.querySelector('.cta')).paddingLeft)],
+    ['--cta-size', 'Button text size', 12, 26, 0.5, 'px', () => px(getComputedStyle(copy.querySelector('.cta')).fontSize)],
   ];
   const KEY = 'laji-copy-tune';
   const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
