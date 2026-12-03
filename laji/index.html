@@ -28,22 +28,37 @@
   /* First screen: dusk backdrop, phone on the left, copy on the right */
   .hero {
     position: relative; min-height: 100svh; display: grid; place-items: center; overflow: hidden;
-    background: #010401 url(img/backdrop.jpg) center top / cover no-repeat;
+    /* The welcome backdrop redrawn so it stays sharp at any size: amber glow left, dusky violet right,
+       sinking to near-black (Docs/ArtDirection.md, Colour and light). */
+    background:
+      radial-gradient(58% 62% at 10% 34%, rgba(79 54 40 / .95), rgba(79 54 40 / .45) 45%, rgba(79 54 40 / 0) 78%),
+      radial-gradient(52% 58% at 90% 30%, rgba(52 36 46 / .9), rgba(44 31 37 / .4) 48%, rgba(44 31 37 / 0) 80%),
+      radial-gradient(70% 40% at 50% 10%, rgba(60 44 38 / .5), rgba(60 44 38 / 0) 75%),
+      linear-gradient(180deg, #16110f 0%, #120f0e 50%, #0b0b0a 82%, #0d0d0d 100%);
+  }
+  .hero::before { /* fine film grain */
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .16; mix-blend-mode: soft-light;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 240px 240px;
   }
   .hero::after {
     content: ""; position: absolute; inset: auto 0 0 0; height: 22%;
     background: linear-gradient(transparent, var(--bg)); pointer-events: none;
   }
   .stage {
-    position: relative; z-index: 1; width: min(1080px, 100%); padding: 4vh 40px;
-    display: grid; grid-template-columns: auto minmax(0, 440px); gap: clamp(40px, 7vw, 110px);
+    /* Phone and copy centred together as one composition; --stage-gap is the space between them */
+    --stage-gap: clamp(40px, 7vw, 110px);
+    position: relative; z-index: 1; padding: 4vh 40px;
+    display: grid; grid-template-columns: auto auto; gap: var(--stage-gap);
     align-items: center; justify-content: center;
   }
+  .copy { max-width: 440px; }
   /* Copy layout values; the ?tune overlay adjusts these */
   .copy {
-    --icon: 76px; --icon-gap: 26px;
-    --h1-size: clamp(32px, 4vw, 46px); --h1-track: -0.02em; --h1-leading: 1.12;
-    --p-size: 20px; --p-leading: 1.5; --h1-p-gap: 18px; --p-gap: 6px; --cta-gap: 34px;
+    /* Tuned 2026-12-03 at 1324 × 720 */
+    --icon: 94px; --icon-gap: 27px;
+    --h1-size: 39px; --h1-track: 0em; --h1-leading: 1.13;
+    --p-size: 18.5px; --p-leading: 1.4; --h1-p-gap: 23px; --p-gap: 15px; --cta-gap: 66px;
   }
   .copy h1 {
     margin: 0; color: var(--title); font: 700 var(--h1-size)/var(--h1-leading) -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
@@ -115,8 +130,8 @@
 
   @media (max-width: 820px) {
     .hero { min-height: auto; }
-    .stage { grid-template-columns: 1fr; gap: 24px; padding: 32px 24px 40px; text-align: center; justify-items: center; }
-    .copy { order: -1; --icon: 60px; --icon-gap: 18px; --h1-size: 30px; --p-size: 17px; --h1-p-gap: 12px; --cta-gap: 20px; }
+    .stage { grid-template-columns: 1fr; gap: 24px; padding: 28px 24px 24px; text-align: center; justify-items: center; }
+    .copy { order: -1; --icon: 64px; --icon-gap: 18px; --h1-size: 30px; --p-size: 17px; --h1-p-gap: 14px; --p-gap: 8px; --cta-gap: 26px; }
     .app-icon { margin-left: auto; margin-right: auto; }
   }
 </style>
@@ -177,6 +192,28 @@
     slot.style.setProperty('--s', Math.max(0.42, Math.min(1, byHeight, byWidth)).toFixed(4));
   };
   fit(); addEventListener('resize', fit);
+
+  // Shrink the copy column to its widest line, so the phone and the text centre as one composition
+  // (a balanced headline leaves the 440 px box partly empty).
+  const copyEl = document.querySelector('.copy');
+  const shrinkCopy = () => {
+    copyEl.style.width = '';
+    if (innerWidth <= 820) return;
+    const left = copyEl.getBoundingClientRect().left;
+    let widest = 0;
+    for (const el of copyEl.querySelectorAll('h1, p, .cta, .app-icon')) {
+      let rects = [el.getBoundingClientRect()];
+      if (el.matches('h1, p')) { // text: the line boxes, not the element's full width
+        const range = document.createRange(); range.selectNodeContents(el);
+        rects = [...range.getClientRects()];
+      }
+      for (const r of rects) if (r.width) widest = Math.max(widest, r.right - left);
+    }
+    if (widest) copyEl.style.width = `${Math.ceil(widest) + 1}px`;
+  };
+  window.lajiShrinkCopy = shrinkCopy;
+  shrinkCopy(); addEventListener('resize', shrinkCopy);
+  document.fonts?.ready.then(shrinkCopy);
 
   // Pairs swipe in a loop the way they do in the app: a page turn (PageTurn in Laji.swift)
   // with the incoming pair fading in from a grey veil.
@@ -316,11 +353,14 @@
   const copy = document.querySelector('.copy');
   const h1 = copy.querySelector('h1'), p = copy.querySelector('p');
   const px = v => parseFloat(v);
+  const stage = document.querySelector('.stage');
+  const targetOf = name => name === '--stage-gap' ? stage : copy;
   const controls = [
+    ['--stage-gap', 'Phone ↔ copy', 0, 240, 1, 'px', () => px(getComputedStyle(stage).columnGap)],
     ['--icon', 'Icon size', 32, 160, 1, 'px', () => copy.querySelector('.app-icon').getBoundingClientRect().width],
     ['--icon-gap', 'Icon → header', 0, 80, 1, 'px', () => px(getComputedStyle(copy.querySelector('.app-icon')).marginBottom)],
     ['--h1-size', 'Header size', 20, 80, 1, 'px', () => px(getComputedStyle(h1).fontSize)],
-    ['--h1-track', 'Header letter spacing', -0.08, 0.04, 0.001, 'em', () => px(getComputedStyle(h1).letterSpacing) / px(getComputedStyle(h1).fontSize)],
+    ['--h1-track', 'Header letter spacing', -0.08, 0.04, 0.001, 'em', () => (px(getComputedStyle(h1).letterSpacing) || 0) / px(getComputedStyle(h1).fontSize)],
     ['--h1-leading', 'Header line spacing', 0.9, 1.6, 0.01, '', () => px(getComputedStyle(h1).lineHeight) / px(getComputedStyle(h1).fontSize)],
     ['--h1-p-gap', 'Header → subheader', 0, 60, 1, 'px', () => px(getComputedStyle(p).marginTop)],
     ['--p-size', 'Subheader size', 12, 32, 0.5, 'px', () => px(getComputedStyle(p).fontSize)],
@@ -330,7 +370,8 @@
   ];
   const KEY = 'laji-copy-tune';
   const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-  for (const [name, value] of Object.entries(saved)) copy.style.setProperty(name, value);
+  for (const [name, value] of Object.entries(saved)) targetOf(name).style.setProperty(name, value);
+  window.lajiShrinkCopy?.();
 
   const panel = document.createElement('div');
   panel.innerHTML = `<style>
@@ -360,9 +401,10 @@
     const input = el.querySelector('input'), out = el.querySelector('output');
     input.addEventListener('input', () => {
       const v = parseFloat(input.value);
-      copy.style.setProperty(name, `${v}${unit}`);
+      targetOf(name).style.setProperty(name, `${v}${unit}`);
       out.textContent = `${fmt(v, step)}${unit}`;
       saved[name] = `${v}${unit}`; localStorage.setItem(KEY, JSON.stringify(saved));
+      window.lajiShrinkCopy?.();
     });
     inputs.push([name, label, input, unit, step]);
     box.appendChild(el);
