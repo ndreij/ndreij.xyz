@@ -37,33 +37,38 @@
       linear-gradient(180deg, #16110f 0%, #120f0e 50%, #0b0b0a 82%, #0d0d0d 100%);
   }
   .hero::before { /* fine film grain */
-    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain, .34); mix-blend-mode: overlay;
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain, .2); mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     /* --grain-size: larger tiles give coarser grain; --grain-contrast: higher gives crisper specks */
-    background-size: var(--grain-size, 240px) var(--grain-size, 240px);
-    filter: contrast(var(--grain-contrast, 1));
+    background-size: var(--grain-size, 370px) var(--grain-size, 370px);
+    filter: contrast(var(--grain-contrast, .6));
   }
   .hero::after {
     content: ""; position: absolute; inset: auto 0 0 0; height: 22%;
     background: linear-gradient(transparent, var(--bg)); pointer-events: none;
   }
-  .hero { --dust-scale: 1; --dust-size: 1.7; --dust-density: 1; --dust-speed: 0.59; --dust-shimmer: 0.6; }
+  /* Dust and grain tuned 2026-12-03 at 1391 × 720 */
+  .hero { --dust-scale: 3; --dust-size: 0.8; --dust-density: 2.7; --dust-speed: 0.59; --dust-shimmer: 0.6; }
   .dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .stage {
     /* Phone and copy centred together as one composition; --stage-gap is the space between them */
-    --stage-gap: clamp(40px, 7vw, 110px);
+    --stage-gap: 65px;
     position: relative; z-index: 1; padding: 4vh 40px;
     display: grid; grid-template-columns: auto auto; gap: var(--stage-gap);
     align-items: center; justify-content: center;
   }
-  .copy { max-width: 440px; }
+  /* Desktop: the copy column spans the phone's photo window (set in JS): icon top on the photo's top edge,
+     button bottom on its bottom edge. --cta-gap is the least space above the button. */
+  .copy { max-width: 440px; display: flex; flex-direction: column; align-items: flex-start; align-self: start; }
+  .copy .cta { margin-top: auto; }
+  .copy p:last-of-type { margin-bottom: var(--cta-gap); }
   /* Copy layout values; the ?tune overlay adjusts these */
   .copy {
-    /* Tuned 2026-12-03 at 1324 × 720 */
+    /* Tuned 2026-12-03 at 1391 × 720 */
     --icon: 94px; --icon-gap: 27px;
     --h1-size: 39px; --h1-track: 0em; --h1-leading: 1.13;
-    --p-size: 18.5px; --p-leading: 1.4; --h1-p-gap: 23px; --p-gap: 15px; --cta-gap: 66px;
-    --cta-size: 17px; --cta-pad-y: 14px; --cta-pad-x: 30px;
+    --p-size: 18.5px; --p-leading: 1.4; --h1-p-gap: 26px; --p-gap: 17px; --cta-gap: 66px;
+    --cta-size: 17px; --cta-pad-y: 13px; --cta-pad-x: 21px;
   }
   .copy h1 {
     margin: 0; color: var(--title); font: 700 var(--h1-size)/var(--h1-leading) -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
@@ -137,7 +142,10 @@
     .hero { min-height: auto; }
     .stage { --stage-gap: 52px; grid-template-columns: 1fr; padding: 28px 24px 32px; text-align: center; justify-items: center; }
     .copy { order: -1; --icon: 64px; --icon-gap: 18px; --h1-size: 30px; --p-size: 17px; --h1-p-gap: 14px; --p-gap: 8px; --cta-gap: 26px; }
-    .app-icon { margin-left: auto; margin-right: auto; }
+    .app-icon { display: none; }
+    .copy { display: block; align-self: auto; height: auto !important; margin-top: 0 !important; }
+    .copy .cta { margin-top: var(--cta-gap); }
+    .copy p:last-of-type { margin-bottom: 0; }
   }
 </style>
 </head>
@@ -231,9 +239,19 @@
     const nudge = parseFloat(getComputedStyle(stageEl).getPropertyValue('--nudge')) || 0;
     stageEl.style.translate = `${Math.round((widest - meanRight) / 2 + nudge)}px 0`;
   };
-  window.lajiShrinkCopy = shrinkCopy;
-  shrinkCopy(); addEventListener('resize', shrinkCopy);
-  document.fonts?.ready.then(shrinkCopy);
+  // Desktop: the copy column runs from the top of the phone's photo window to its bottom.
+  const photoWindow = document.getElementById('window');
+  const alignCopy = () => {
+    copyEl.style.marginTop = ''; copyEl.style.height = '';
+    if (innerWidth <= 820) return;
+    const w = photoWindow.getBoundingClientRect(), s = document.querySelector('.phone-slot').getBoundingClientRect();
+    copyEl.style.marginTop = `${Math.round(w.top - s.top)}px`;
+    copyEl.style.height = `${Math.round(w.height)}px`;
+  };
+  const layoutCopy = () => { shrinkCopy(); alignCopy(); };
+  window.lajiShrinkCopy = layoutCopy;
+  layoutCopy(); addEventListener('resize', layoutCopy);
+  document.fonts?.ready.then(layoutCopy);
 
   // Pairs swipe in a loop the way they do in the app: a page turn (PageTurn in Laji.swift)
   // with the incoming pair fading in from a grey veil.
