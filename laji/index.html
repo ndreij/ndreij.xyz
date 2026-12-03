@@ -31,6 +31,7 @@
     /* The welcome backdrop redrawn so it stays sharp at any size: amber glow left, dusky violet right,
        sinking to near-black (Docs/ArtDirection.md, Colour and light). */
     background:
+      var(--corner-shade, linear-gradient(transparent, transparent)),
       radial-gradient(58% 62% at 10% 34%, rgba(79 54 40 / .95), rgba(79 54 40 / .45) 45%, rgba(79 54 40 / 0) 78%),
       radial-gradient(52% 58% at 90% 30%, rgba(52 36 46 / .9), rgba(44 31 37 / .4) 48%, rgba(44 31 37 / 0) 80%),
       radial-gradient(70% 40% at 50% 10%, rgba(60 44 38 / .5), rgba(60 44 38 / 0) 75%),
@@ -140,7 +141,9 @@
 
 
   @media (max-width: 820px) {
-    .hero { min-height: auto; }
+    .hero { min-height: auto;
+      /* On phones the violet glow sits over the top-right corner and reads washed out: shade it. */
+      --corner-shade: radial-gradient(75% 38% at 100% 0%, rgba(6 5 6 / .82), rgba(6 5 6 / .45) 45%, rgba(6 5 6 / 0) 100%); }
     .stage { --stage-gap: 52px; grid-template-columns: 1fr; padding: 28px 24px 32px; text-align: center; justify-items: center; }
     .copy { order: -1; --icon: 64px; --icon-gap: 18px; --h1-size: 30px; --p-size: 17px; --h1-p-gap: 14px; --p-gap: 8px; --cta-gap: 26px; }
     .app-icon { display: none; }
