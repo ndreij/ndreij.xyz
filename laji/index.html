@@ -83,15 +83,24 @@
   }
   .card img.photo { width: 100%; height: 100%; object-fit: cover; display: block; }
   .veil { position: absolute; inset: 0; background: rgb(128 128 128); opacity: 0; }
+  /* Glass buttons: a blurred copy of the photo behind each one (backdrop-filter drops out inside 3D turns) */
   .glass {
     position: absolute; bottom: 12px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
-    background: rgba(0 0 0 / .24); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
-    box-shadow: inset 0 0 0 .5px rgba(255 255 255 / .22);
+    overflow: hidden; isolation: isolate; box-shadow: inset 0 0 0 .5px rgba(255 255 255 / .22);
   }
+  .glass .frost {
+    position: absolute; z-index: -1; width: 374.3px; height: 665.4px; top: -609.4px;
+    background: center / cover no-repeat; filter: blur(9px) saturate(1.4);
+  }
+  .glass.blend .frost { left: -12px; }
+  .glass.fav .frost { right: -12px; }
+  .glass::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(0 0 0 / .24); }
   .glass img { filter: brightness(1.19); }
   .glass.blend { left: 12px; } .glass.blend img { width: 20px; height: 16px; }
   .glass.fav { right: 12px; } .glass.fav img { width: 19.2px; height: 19.2px; }
-  .home { position: absolute; bottom: 8px; left: 50%; width: 140px; height: 5px; margin-left: -70px; border-radius: 3px; background: rgba(255 255 255 / .55); }
+  /* Pagination: small 9:16 cards, seen ones grey 78, the next four grey 40 (PaginationDot in Laji.swift) */
+  .pager { position: absolute; left: 0; right: 0; top: 779px; height: 18px; }
+  .pager i { position: absolute; left: 50%; top: 50%; display: block; }
 
   /* Second screen */
   main { max-width: 980px; margin: 0 auto; padding: 24px 24px 0; }
@@ -133,7 +142,7 @@
               <div class="tb share"><img src="icons/DesignShare.svg" alt=""></div>
             </div>
             <div class="window" id="window"></div>
-            <div class="home"></div>
+            <div class="pager" id="pager"></div>
           </div>
         </div>
       </div>
@@ -181,10 +190,11 @@
   const makeCard = src => {
     const c = document.createElement('div');
     c.className = 'card';
+    const frost = `<span class="frost" style="background-image:url('${src}')"></span>`;
     c.innerHTML = `<img class="photo" src="${src}" alt="">` +
       `<div class="veil"></div>` +
-      `<div class="glass blend"><img src="icons/DesignBlend.svg" alt=""></div>` +
-      `<div class="glass fav"><img src="icons/DesignFavoriteOutline.svg" alt=""></div>`;
+      `<div class="glass blend">${frost}<img src="icons/DesignBlend.svg" alt=""></div>` +
+      `<div class="glass fav">${frost}<img src="icons/DesignFavoriteOutline.svg" alt=""></div>`;
     win.appendChild(c);
     return c;
   };
@@ -195,13 +205,51 @@
   };
   const veil = (card, v) => { card.querySelector('.veil').style.opacity = v; };
 
+  // Pagination dots, in the app's units (pagination(width:) and PaginationDot in Laji.swift).
+  const pager = document.getElementById('pager');
+  const DS = 402 / 589.5 * 0.794;
+  const dotEls = new Map();
+  let shown = 0; // pairs swiped so far; the current pair's dot sits at this position
+  const drawDots = pagePosition => {
+    const first = Math.floor(pagePosition) - 15, last = Math.floor(pagePosition) + 5;
+    for (const [pos, el] of dotEls) if (pos < first || pos > last) { el.remove(); dotEls.delete(pos); }
+    for (let pos = first; pos <= last; pos++) {
+      let el = dotEls.get(pos);
+      if (!el) { el = document.createElement('i'); pager.appendChild(el); dotEls.set(pos, el); }
+      const d = pos - pagePosition;
+      const h = Math.max(0, 1 - Math.abs(d));
+      const future = pos > Math.max(shown, Math.ceil(pagePosition - 0.001));
+      if (future && pos > shown + 4) { el.style.opacity = 0; continue; }
+      const base = future ? 40 : 78, level = Math.round(base + (78 - base) * h);
+      const w = (12.821 + 5.830 * h) * DS, ht = (22.792 + 10.366 * h) * DS;
+      el.style.opacity = 1;
+      el.style.width = `${w}px`; el.style.height = `${ht}px`;
+      el.style.borderRadius = `${(2.707 + 1.231 * h) * DS}px`;
+      el.style.background = `rgb(${level} ${level} ${level})`;
+      const x = (d * 26.82 + Math.max(-1, Math.min(1, d)) * 2.915) * DS;
+      el.style.transform = `translate(${x - w / 2}px, ${-ht / 2}px)`;
+    }
+  };
+
   let index = 0;
   let current = makeCard(pairs[0]);
   place(current, 0);
+  drawDots(0);
   pairs.slice(1).forEach(src => { const i = new Image(); i.src = src; });
 
-  const easeInOut = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-  const easeOut = t => 1 - Math.pow(1 - t, 3);
+  // One continuous motion: the finger starts it gently, then the page lands softly.
+  const bezier = (x1, y1, x2, y2) => t => {
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+    const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    let u = t;
+    for (let i = 0; i < 8; i++) {
+      const x = ((ax * u + bx) * u + cx) * u - t, dx = (3 * ax * u + 2 * bx) * u + cx;
+      if (Math.abs(x) < 1e-5 || Math.abs(dx) < 1e-6) break;
+      u -= x / dx;
+    }
+    return ((ay * u + by) * u + cy) * u;
+  };
+  const swipeCurve = bezier(0.45, 0, 0.12, 1);
   const animate = (ms, step) => new Promise(done => {
     const start = performance.now();
     const tick = now => {
@@ -218,19 +266,29 @@
     const next = makeCard(pairs[index]);
     if (reduce) {
       next.style.opacity = 0; place(next, 0);
-      await animate(400, t => { next.style.opacity = t; });
-      current.remove(); current = next; return;
+      await animate(400, t => { next.style.opacity = t; drawDots(shown + t); });
+      current.remove(); current = next; shown += 1; return;
     }
+    // The incoming pair arrives under a grey veil (0.9 → 0.7 while dragged); once the finger lets go,
+    // at about a third of the way, the veil fades out over 0.51 s as in the app.
+    const DURATION = 1150, RELEASE = 0.34, FADE = 510;
     const arriving = d => 0.9 - 0.2 * Math.min(1, (1 - Math.abs(d) / STRIDE) / 0.99);
-    const set = d => { place(current, -d); place(next, STRIDE - d); veil(next, arriving(STRIDE - d)); };
-    set(0);
-    // The finger drags about a third of the way, then the page settles (0.3 s ease-out in the app).
-    const dragTo = STRIDE * 0.34;
-    await animate(420, t => set(dragTo * easeInOut(t)));
-    await animate(300, t => set(dragTo + (STRIDE - dragTo) * easeOut(t)));
-    current.remove(); current = next;
-    const from = parseFloat(next.querySelector('.veil').style.opacity) || 0.7;
-    await animate(510, t => veil(next, from * (1 - t)));
+    let releasedAt = null, releaseVeil = 0.83;
+    await animate(DURATION, t => {
+      const p = swipeCurve(t);
+      const d = STRIDE * p;
+      place(current, -d); place(next, STRIDE - d);
+      if (releasedAt === null && p >= RELEASE) { releasedAt = performance.now(); releaseVeil = arriving(STRIDE - d); }
+      veil(next, releasedAt === null ? arriving(STRIDE - d)
+        : releaseVeil * Math.max(0, 1 - (performance.now() - releasedAt) / FADE));
+      drawDots(shown + p);
+    });
+    current.remove(); current = next; shown += 1;
+    drawDots(shown);
+    const left = releasedAt === null ? FADE : Math.max(0, FADE - (performance.now() - releasedAt));
+    const from = parseFloat(next.querySelector('.veil').style.opacity) || 0;
+    if (left > 0 && from > 0) await animate(left, t => veil(next, from * (1 - t)));
+    veil(next, 0);
   }
 
   (async function loop() {
