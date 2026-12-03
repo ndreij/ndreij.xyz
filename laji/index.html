@@ -111,6 +111,7 @@
   .tb.star { left: 319.4px; } .tb.star img { width: 18.4px; height: 17.7px; }
   .tb.share { left: 362.9px; } .tb.share img { width: 16.4px; height: 15.7px; }
 
+  .screen { touch-action: pan-y; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   .window { position: absolute; left: 13.85px; top: 105.6px; width: 374.3px; height: 665.4px; }
   .card {
     position: absolute; inset: 0; border-radius: 20px; overflow: hidden; background: #212121;
@@ -340,47 +341,121 @@
     };
     requestAnimationFrame(tick);
   });
-  const wait = ms => new Promise(r => setTimeout(r, ms));
 
-  async function swipe() {
+  // A swipe in three parts, shared by the autoplay loop, finger drags and clicks:
+  // begin() adds the incoming card, show(d) places both cards d px along, and land()/back() finish it.
+  // The incoming pair arrives blurred under a grey veil (0.9 → 0.7 while dragged); once released,
+  // the veil fades out over 0.51 s as in the app.
+  const FADE = 510;
+  const arriving = d => 0.9 - 0.2 * Math.min(1, (1 - Math.abs(d) / STRIDE) / 0.99);
+  let next = null, releasedAt = null, releaseVeil = 0.83, busy = false, lastAction = performance.now() - 600;
+  const begin = () => {
     index = (index + 1) % pairs.length;
-    const next = makeCard(pairs[index]);
-    if (reduce) {
-      next.style.opacity = 0; place(next, 0);
-      await animate(400, t => { next.style.opacity = t; drawDots(shown + t); });
-      current.remove(); current = next; shown += 1; return;
-    }
-    // The incoming pair arrives under a grey veil (0.9 → 0.7 while dragged); once the finger lets go,
-    // at about a third of the way, the veil fades out over 0.51 s as in the app.
-    const DURATION = 1150, RELEASE = 0.34, FADE = 510;
-    const arriving = d => 0.9 - 0.2 * Math.min(1, (1 - Math.abs(d) / STRIDE) / 0.99);
-    let releasedAt = null, releaseVeil = 0.83;
-    await animate(DURATION, t => {
-      const p = swipeCurve(t);
-      const d = STRIDE * p;
-      place(current, -d); place(next, STRIDE - d); blur(next, p);
-      if (releasedAt === null && p >= RELEASE) { releasedAt = performance.now(); releaseVeil = arriving(STRIDE - d); }
-      veil(next, releasedAt === null ? arriving(STRIDE - d)
-        : releaseVeil * Math.max(0, 1 - (performance.now() - releasedAt) / FADE));
-      drawDots(shown + p);
-    });
-    current.remove(); current = next; shown += 1;
-    blur(next, 1);
-    drawDots(shown);
+    next = makeCard(pairs[index]);
+    releasedAt = null;
+    show(0);
+  };
+  const show = d => {
+    const p = d / STRIDE;
+    place(current, -d); place(next, STRIDE - d); blur(next, p);
+    veil(next, releasedAt === null ? arriving(STRIDE - d)
+      : releaseVeil * Math.max(0, 1 - (performance.now() - releasedAt) / FADE));
+    drawDots(shown + p);
+  };
+  const release = d => { releasedAt = performance.now(); releaseVeil = arriving(STRIDE - d); };
+  const commit = async () => {
+    current.remove(); current = next; next = null; shown += 1;
+    blur(current, 1); drawDots(shown);
     const left = releasedAt === null ? FADE : Math.max(0, FADE - (performance.now() - releasedAt));
-    const from = parseFloat(next.querySelector('.veil').style.opacity) || 0;
-    if (left > 0 && from > 0) await animate(left, t => veil(next, from * (1 - t)));
-    veil(next, 0);
-  }
-
-  (async function loop() {
-    await wait(1800);
-    for (;;) {
-      if (document.hidden) { await wait(500); continue; }
-      await swipe();
-      await wait(2400);
+    const from = parseFloat(current.querySelector('.veil').style.opacity) || 0;
+    const card = current;
+    if (left > 0 && from > 0) await animate(left, t => veil(card, from * (1 - t)));
+    veil(card, 0);
+  };
+  // From a release at d, land softly (the tail of the swipe curve) or spring back.
+  const land = async d => {
+    release(d);
+    const ms = 300 + 650 * (1 - d / STRIDE);
+    await animate(ms, t => show(d + (STRIDE - d) * (1 - Math.pow(1 - t, 3.2))));
+    await commit();
+  };
+  const back = async d => {
+    await animate(320, t => show(d * Math.pow(1 - t, 3)));
+    next.remove(); next = null; index = (index - 1 + pairs.length) % pairs.length;
+    place(current, 0); drawDots(shown);
+  };
+  // The full swipe (autoplay and clicks): one continuous motion, the finger lets go about a third in.
+  const swipe = async () => {
+    busy = true;
+    if (reduce) {
+      index = (index + 1) % pairs.length;
+      const card = makeCard(pairs[index]);
+      card.style.opacity = 0; place(card, 0);
+      await animate(400, t => { card.style.opacity = t; drawDots(shown + t); });
+      current.remove(); current = card; shown += 1;
+    } else {
+      begin();
+      await animate(1150, t => {
+        const p = swipeCurve(t);
+        if (releasedAt === null && p >= 0.34) release(STRIDE * p);
+        show(STRIDE * p);
+      });
+      await commit();
     }
-  })();
+    busy = false; lastAction = performance.now();
+  };
+
+  // Drag the phone with a finger or the mouse; a tap or click plays a whole swipe.
+  const screen = document.querySelector('.screen');
+  const phoneScale = () => parseFloat(getComputedStyle(slot).getPropertyValue('--s')) || 1;
+  let drag = null;
+  screen.addEventListener('pointerdown', e => {
+    if (busy || e.button > 0) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, d: 0, moving: false, samples: [[e.timeStamp, 0]] };
+    lastAction = performance.now();
+  });
+  screen.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moving) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) {
+        if (Math.abs(dy) > 12) drag = null; // a vertical scroll, not a swipe
+        return;
+      }
+      if (reduce) return;
+      drag.moving = true; busy = true;
+      try { screen.setPointerCapture(e.pointerId); } catch {}
+      begin();
+    }
+    // Left moves forward; right pulls back only a little, as there's nothing behind.
+    const raw = -dx / phoneScale();
+    drag.d = raw >= 0 ? Math.min(STRIDE, raw) : 0;
+    drag.samples.push([e.timeStamp, drag.d]);
+    if (drag.samples.length > 6) drag.samples.shift();
+    show(drag.d);
+  });
+  const end = async e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const g = drag; drag = null;
+    if (!g.moving) {
+      if (e.type === 'pointerup' && !busy) swipe();
+      return;
+    }
+    const [t0, d0] = g.samples[0], [t1, d1] = g.samples[g.samples.length - 1];
+    const velocity = t1 > t0 ? (d1 - d0) / (t1 - t0) : 0; // phone px per ms
+    if (g.d > STRIDE * 0.25 || (velocity > 0.35 && g.d > 12)) await land(g.d);
+    else await back(g.d);
+    busy = false; lastAction = performance.now();
+  };
+  screen.addEventListener('pointerup', end);
+  screen.addEventListener('pointercancel', end);
+  screen.addEventListener('dragstart', e => e.preventDefault());
+
+  // Autoplay: a swipe every 2.4 s, after a pause when someone has just swiped or touched the phone.
+  setInterval(() => {
+    if (busy || drag || document.hidden) return;
+    if (performance.now() - lastAction > 2400) swipe();
+  }, 100);
 })();
 </script>
 
