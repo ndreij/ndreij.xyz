@@ -203,20 +203,33 @@
   // Shrink the copy column to its widest line, so the phone and the text centre as one composition
   // (a balanced headline leaves the 440 px box partly empty).
   const copyEl = document.querySelector('.copy');
+  // Then centre optically: on the average right edge of the copy's lines and button rather than its
+  // widest line, since a ragged right edge leaves most of the text's weight further left. --nudge
+  // (the ?tune panel) adds a manual shift.
+  const stageEl = document.querySelector('.stage');
   const shrinkCopy = () => {
     copyEl.style.width = '';
+    stageEl.style.translate = '';
     if (innerWidth <= 820) return;
     const left = copyEl.getBoundingClientRect().left;
     let widest = 0;
+    const rights = [];
     for (const el of copyEl.querySelectorAll('h1, p, .cta, .app-icon')) {
       let rects = [el.getBoundingClientRect()];
       if (el.matches('h1, p')) { // text: the line boxes, not the element's full width
         const range = document.createRange(); range.selectNodeContents(el);
         rects = [...range.getClientRects()];
       }
-      for (const r of rects) if (r.width) widest = Math.max(widest, r.right - left);
+      for (const r of rects) if (r.width) {
+        widest = Math.max(widest, r.right - left);
+        if (!el.matches('.app-icon')) rights.push(r.right - left);
+      }
     }
-    if (widest) copyEl.style.width = `${Math.ceil(widest) + 1}px`;
+    if (!widest) return;
+    copyEl.style.width = `${Math.ceil(widest) + 1}px`;
+    const meanRight = rights.reduce((a, b) => a + b, 0) / rights.length;
+    const nudge = parseFloat(getComputedStyle(stageEl).getPropertyValue('--nudge')) || 0;
+    stageEl.style.translate = `${Math.round((widest - meanRight) / 2 + nudge)}px 0`;
   };
   window.lajiShrinkCopy = shrinkCopy;
   shrinkCopy(); addEventListener('resize', shrinkCopy);
@@ -432,7 +445,7 @@
   const h1 = copy.querySelector('h1'), p = copy.querySelector('p');
   const px = v => parseFloat(v);
   const stage = document.querySelector('.stage'), hero = document.querySelector('.hero');
-  const targetOf = name => name === '--stage-gap' ? stage : name.startsWith('--grain') || name.startsWith('--dust') ? hero : copy;
+  const targetOf = name => name === '--stage-gap' || name === '--nudge' ? stage : name.startsWith('--grain') || name.startsWith('--dust') ? hero : copy;
   const controls = [
     ['--grain', 'Background grain', 0, 1, 0.01, '', () => parseFloat(getComputedStyle(hero, '::before').opacity)],
     ['--grain-size', 'Grain size (coarseness)', 60, 1200, 10, 'px', () => parseFloat(getComputedStyle(hero, '::before').backgroundSize) || 240],
@@ -442,6 +455,7 @@
     ['--dust-density', 'Dust amount', 0, 4, 0.05, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-density'))],
     ['--dust-speed', 'Dust drift speed', 0, 3, 0.01, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-speed'))],
     ['--dust-shimmer', 'Dust shimmer speed', 0, 3, 0.01, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-shimmer'))],
+    ['--nudge', 'Horizontal nudge', -150, 150, 1, 'px', () => parseFloat(getComputedStyle(stage).getPropertyValue('--nudge')) || 0],
     ['--stage-gap', 'Phone ↔ copy', 0, 240, 1, 'px', () => px(getComputedStyle(stage).columnGap)],
     ['--icon', 'Icon size', 32, 160, 1, 'px', () => copy.querySelector('.app-icon').getBoundingClientRect().width],
     ['--icon-gap', 'Icon → header', 0, 80, 1, 'px', () => px(getComputedStyle(copy.querySelector('.app-icon')).marginBottom)],
