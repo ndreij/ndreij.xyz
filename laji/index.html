@@ -47,7 +47,7 @@
     content: ""; position: absolute; inset: auto 0 0 0; height: 22%;
     background: linear-gradient(transparent, var(--bg)); pointer-events: none;
   }
-  .hero { --dust-size: 1.7; --dust-density: 1; --dust-speed: 0.59; --dust-shimmer: 0.6; }
+  .hero { --dust-scale: 1; --dust-density: 1; --dust-speed: 0.59; --dust-shimmer: 0.6; }
   .dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .stage {
     /* Phone and copy centred together as one composition; --stage-gap is the space between them */
@@ -359,14 +359,16 @@
 (() => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const canvas = document.getElementById('dust'), ctx = canvas.getContext('2d');
-  // Size, density, drift and shimmer come from CSS variables on .hero, so the ?tune panel can change them live.
+  // Scale, density, drift and shimmer come from CSS variables on .hero, so the ?tune panel can change them live.
+  // Scale zooms the whole scene: motes, spacing, sway and drift grow together, as if seen from closer.
   const hero = document.querySelector('.hero');
-  let SPEED = 0.59, PULSE = 0.60, SIZE = 1.7, DENSITY = 1;
+  let SPEED = 0.59, PULSE = 0.60, SCALE = 1, DENSITY = 1;
+  const SIZE = 1.7;
   const STEPS = 3, MAX = 1200;
   const readTuning = () => {
     const cs = getComputedStyle(hero), v = (n, d) => { const x = parseFloat(cs.getPropertyValue(n)); return isNaN(x) ? d : x; };
-    SIZE = v('--dust-size', 1.7); DENSITY = v('--dust-density', 1); SPEED = v('--dust-speed', 0.59); PULSE = v('--dust-shimmer', 0.6);
-    count = Math.min(MAX, Math.round(98 * DENSITY * (w * h) / (402 * 874)));
+    SCALE = Math.max(0.2, v('--dust-scale', 1)); DENSITY = v('--dust-density', 1); SPEED = v('--dust-speed', 0.59); PULSE = v('--dust-shimmer', 0.6);
+    count = Math.min(MAX, Math.round(98 * DENSITY * (w / SCALE) * (h / SCALE) / (402 * 874)));
   };
   let state = 0x5DEECE66Dn;
   const next = () => {
@@ -379,12 +381,11 @@
     radius: next(), brightness: 0.3 + 0.6 * next(), twinkleRate: 2 * Math.PI * (0.35 + next()),
     phase: 2 * Math.PI * next(), dither: next(), pale: next() < 0.35,
   }));
-  let w = 0, h = 0, count = 0;
+  let w = 0, h = 0, count = 0, dpr = 1;
   const size = () => {
-    const r = canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    const r = canvas.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1);
     w = r.width; h = r.height;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     readTuning();
   };
   size(); addEventListener('resize', size);
@@ -399,15 +400,18 @@
     // Integrated, so changing the speeds doesn't make the motes jump.
     const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
     moved += dt * SPEED; pulsed += dt * PULSE;
-    const height = h + 24;
-    ctx.clearRect(0, 0, w, h);
+    // Draw in scene units (the window divided by the scale), then scale the scene up.
+    const sw = w / SCALE, sh = h / SCALE, height = sh + 24;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(dpr * SCALE, 0, 0, dpr * SCALE, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < count; i++) {
       const m = motes[i];
       let y = (m.y * height - m.rise * moved) % height;
       if (y < 0) y += height;
       y -= 12;
-      const x = m.x * w + m.sway * Math.sin(m.swayRate * moved + m.phase);
+      const x = m.x * sw + m.sway * Math.sin(m.swayRate * moved + m.phase);
       const wave = 0.5 + 0.5 * Math.sin(m.twinkleRate * pulsed + m.phase);
       const smooth = 0.18 + 0.82 * wave ** 3;
       const stepped = Math.floor(smooth * STEPS + m.dither) / STEPS;
@@ -433,7 +437,7 @@
     ['--grain', 'Background grain', 0, 1, 0.01, '', () => parseFloat(getComputedStyle(hero, '::before').opacity)],
     ['--grain-size', 'Grain size (coarseness)', 60, 1200, 10, 'px', () => parseFloat(getComputedStyle(hero, '::before').backgroundSize) || 240],
     ['--grain-contrast', 'Grain contrast', 0.5, 6, 0.05, '', () => parseFloat((getComputedStyle(hero, '::before').filter.match(/contrast\(([\d.]+)/) || [0, 1])[1])],
-    ['--dust-size', 'Dust size', 0.5, 6, 0.1, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-size'))],
+    ['--dust-scale', 'Dust scale (whole scene)', 0.3, 6, 0.05, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-scale'))],
     ['--dust-density', 'Dust amount', 0, 4, 0.05, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-density'))],
     ['--dust-speed', 'Dust drift speed', 0, 3, 0.01, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-speed'))],
     ['--dust-shimmer', 'Dust shimmer speed', 0, 3, 0.01, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-shimmer'))],
