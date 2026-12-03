@@ -37,7 +37,7 @@
       linear-gradient(180deg, #16110f 0%, #120f0e 50%, #0b0b0a 82%, #0d0d0d 100%);
   }
   .hero::before { /* fine film grain */
-    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .16; mix-blend-mode: soft-light;
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain, .34); mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     background-size: 240px 240px;
   }
@@ -45,6 +45,7 @@
     content: ""; position: absolute; inset: auto 0 0 0; height: 22%;
     background: linear-gradient(transparent, var(--bg)); pointer-events: none;
   }
+  .dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .stage {
     /* Phone and copy centred together as one composition; --stage-gap is the space between them */
     --stage-gap: clamp(40px, 7vw, 110px);
@@ -139,6 +140,7 @@
 </head>
 <body>
   <header class="hero">
+    <canvas class="dust" id="dust" aria-hidden="true"></canvas>
     <div class="stage">
       <div class="phone-slot" aria-hidden="true">
         <div class="phone">
@@ -348,15 +350,72 @@
 </script>
 
 <script>
+// Dust from the welcome screen (LaunchDust in Laji.swift, defaults tuned 2026-12-02): tiny square pink
+// motes, all one size, drifting slowly up and swaying, shimmering in three steps. Density matches the
+// app's 98 motes on a 402 × 874 pt screen. Off with Reduce Motion.
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const canvas = document.getElementById('dust'), ctx = canvas.getContext('2d');
+  const SPEED = 0.59, PULSE = 0.60, SIZE = 1.7, STEPS = 3, MAX = 420;
+  let state = 0x5DEECE66Dn;
+  const next = () => {
+    state = (state * 6364136223846793005n + 1442695040888963407n) & 0xFFFFFFFFFFFFFFFFn;
+    return Number(state >> 11n) / 2 ** 53;
+  };
+  const motes = Array.from({ length: MAX }, () => ({
+    x: next(), y: Math.pow(next(), 1.4),
+    rise: 0.7 * (3 + 7 * next()), sway: 3 + 9 * next(), swayRate: 0.7 * 2 * Math.PI / (7 + 9 * next()),
+    radius: next(), brightness: 0.3 + 0.6 * next(), twinkleRate: 2 * Math.PI * (0.35 + next()),
+    phase: 2 * Math.PI * next(), dither: next(), pale: next() < 0.35,
+  }));
+  let w = 0, h = 0, count = 0;
+  const size = () => {
+    const r = canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    w = r.width; h = r.height;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    count = Math.min(MAX, Math.round(98 * (w * h) / (402 * 874)));
+  };
+  size(); addEventListener('resize', size);
+  const start = performance.now();
+  let last = 0;
+  const frame = now => {
+    requestAnimationFrame(frame);
+    if (now - last < 1000 / 30 - 1) return; // 30 fps, as in the app
+    last = now;
+    const t = (now - start) / 1000, fadeIn = Math.min(1, t / 1.2);
+    const moved = t * SPEED, pulsed = t * PULSE, height = h + 24;
+    ctx.clearRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < count; i++) {
+      const m = motes[i];
+      let y = (m.y * height - m.rise * moved) % height;
+      if (y < 0) y += height;
+      y -= 12;
+      const x = m.x * w + m.sway * Math.sin(m.swayRate * moved + m.phase);
+      const wave = 0.5 + 0.5 * Math.sin(m.twinkleRate * pulsed + m.phase);
+      const smooth = 0.18 + 0.82 * wave ** 3;
+      const stepped = Math.floor(smooth * STEPS + m.dither) / STEPS;
+      const alpha = fadeIn * m.brightness * Math.min(1, Math.max(0.12, stepped));
+      ctx.fillStyle = m.pale ? `rgba(255, 219, 232, ${alpha})` : `rgba(224, 139, 171, ${alpha})`;
+      ctx.fillRect(x - SIZE / 2, y - SIZE / 2, SIZE, SIZE);
+    }
+  };
+  requestAnimationFrame(frame);
+})();
+</script>
+
+<script>
 // Tuning overlay for the copy: open the page with ?tune. Values are kept in this browser only.
 (() => {
   if (!new URLSearchParams(location.search).has('tune')) return;
   const copy = document.querySelector('.copy');
   const h1 = copy.querySelector('h1'), p = copy.querySelector('p');
   const px = v => parseFloat(v);
-  const stage = document.querySelector('.stage');
-  const targetOf = name => name === '--stage-gap' ? stage : copy;
+  const stage = document.querySelector('.stage'), hero = document.querySelector('.hero');
+  const targetOf = name => name === '--stage-gap' ? stage : name === '--grain' ? hero : copy;
   const controls = [
+    ['--grain', 'Background grain', 0, 1, 0.01, '', () => parseFloat(getComputedStyle(hero, '::before').opacity)],
     ['--stage-gap', 'Phone ↔ copy', 0, 240, 1, 'px', () => px(getComputedStyle(stage).columnGap)],
     ['--icon', 'Icon size', 32, 160, 1, 'px', () => copy.querySelector('.app-icon').getBoundingClientRect().width],
     ['--icon-gap', 'Icon → header', 0, 80, 1, 'px', () => px(getComputedStyle(copy.querySelector('.app-icon')).marginBottom)],
