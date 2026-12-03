@@ -256,8 +256,9 @@
 
   // Pairs swipe in a loop the way they do in the app: a page turn (PageTurn in Laji.swift)
   // with the incoming pair fading in from a grey veil.
-  // Sculpture first; the three theatre and cinema shots (4 marquee, 7 red curtain, 8 audience) kept apart.
-  const pairs = [3, 1, 7, 6, 2, 4, 5, 8].map(n => `img/pair-${n}.jpg`);
+  // Sculpture first; the three theatre and cinema shots (4 marquee, 7 red curtain, 8 audience) kept apart,
+  // and the two with light poles (2 tree and lamp, 4 marquee) half the loop apart.
+  const pairs = [3, 1, 4, 6, 7, 5, 2, 8].map(n => `img/pair-${n}.jpg`);
   const win = document.getElementById('window');
   const W = 374.3, STRIDE = W + 11;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
