@@ -39,12 +39,15 @@
   .hero::before { /* fine film grain */
     content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--grain, .34); mix-blend-mode: overlay;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    background-size: 240px 240px;
+    /* --grain-size: larger tiles give coarser grain; --grain-contrast: higher gives crisper specks */
+    background-size: var(--grain-size, 240px) var(--grain-size, 240px);
+    filter: contrast(var(--grain-contrast, 1));
   }
   .hero::after {
     content: ""; position: absolute; inset: auto 0 0 0; height: 22%;
     background: linear-gradient(transparent, var(--bg)); pointer-events: none;
   }
+  .hero { --dust-size: 1.7; --dust-density: 1; --dust-speed: 0.59; --dust-shimmer: 0.6; }
   .dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .stage {
     /* Phone and copy centred together as one composition; --stage-gap is the space between them */
@@ -356,7 +359,15 @@
 (() => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const canvas = document.getElementById('dust'), ctx = canvas.getContext('2d');
-  const SPEED = 0.59, PULSE = 0.60, SIZE = 1.7, STEPS = 3, MAX = 420;
+  // Size, density, drift and shimmer come from CSS variables on .hero, so the ?tune panel can change them live.
+  const hero = document.querySelector('.hero');
+  let SPEED = 0.59, PULSE = 0.60, SIZE = 1.7, DENSITY = 1;
+  const STEPS = 3, MAX = 1200;
+  const readTuning = () => {
+    const cs = getComputedStyle(hero), v = (n, d) => { const x = parseFloat(cs.getPropertyValue(n)); return isNaN(x) ? d : x; };
+    SIZE = v('--dust-size', 1.7); DENSITY = v('--dust-density', 1); SPEED = v('--dust-speed', 0.59); PULSE = v('--dust-shimmer', 0.6);
+    count = Math.min(MAX, Math.round(98 * DENSITY * (w * h) / (402 * 874)));
+  };
   let state = 0x5DEECE66Dn;
   const next = () => {
     state = (state * 6364136223846793005n + 1442695040888963407n) & 0xFFFFFFFFFFFFFFFFn;
@@ -374,17 +385,21 @@
     w = r.width; h = r.height;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    count = Math.min(MAX, Math.round(98 * (w * h) / (402 * 874)));
+    readTuning();
   };
   size(); addEventListener('resize', size);
+  setInterval(readTuning, 250);
   const start = performance.now();
-  let last = 0;
+  let last = 0, moved = 0, pulsed = 0, prev = start;
   const frame = now => {
     requestAnimationFrame(frame);
     if (now - last < 1000 / 30 - 1) return; // 30 fps, as in the app
     last = now;
     const t = (now - start) / 1000, fadeIn = Math.min(1, t / 1.2);
-    const moved = t * SPEED, pulsed = t * PULSE, height = h + 24;
+    // Integrated, so changing the speeds doesn't make the motes jump.
+    const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
+    moved += dt * SPEED; pulsed += dt * PULSE;
+    const height = h + 24;
     ctx.clearRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < count; i++) {
@@ -413,9 +428,15 @@
   const h1 = copy.querySelector('h1'), p = copy.querySelector('p');
   const px = v => parseFloat(v);
   const stage = document.querySelector('.stage'), hero = document.querySelector('.hero');
-  const targetOf = name => name === '--stage-gap' ? stage : name === '--grain' ? hero : copy;
+  const targetOf = name => name === '--stage-gap' ? stage : name.startsWith('--grain') || name.startsWith('--dust') ? hero : copy;
   const controls = [
     ['--grain', 'Background grain', 0, 1, 0.01, '', () => parseFloat(getComputedStyle(hero, '::before').opacity)],
+    ['--grain-size', 'Grain size (coarseness)', 60, 1200, 10, 'px', () => parseFloat(getComputedStyle(hero, '::before').backgroundSize) || 240],
+    ['--grain-contrast', 'Grain contrast', 0.5, 6, 0.05, '', () => parseFloat((getComputedStyle(hero, '::before').filter.match(/contrast\(([\d.]+)/) || [0, 1])[1])],
+    ['--dust-size', 'Dust size', 0.5, 6, 0.1, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-size'))],
+    ['--dust-density', 'Dust amount', 0, 4, 0.05, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-density'))],
+    ['--dust-speed', 'Dust drift speed', 0, 3, 0.01, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-speed'))],
+    ['--dust-shimmer', 'Dust shimmer speed', 0, 3, 0.01, '', () => parseFloat(getComputedStyle(hero).getPropertyValue('--dust-shimmer'))],
     ['--stage-gap', 'Phone ↔ copy', 0, 240, 1, 'px', () => px(getComputedStyle(stage).columnGap)],
     ['--icon', 'Icon size', 32, 160, 1, 'px', () => copy.querySelector('.app-icon').getBoundingClientRect().width],
     ['--icon-gap', 'Icon → header', 0, 80, 1, 'px', () => px(getComputedStyle(copy.querySelector('.app-icon')).marginBottom)],
